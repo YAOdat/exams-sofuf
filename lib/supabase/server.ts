@@ -9,7 +9,9 @@ const serviceKey =
 
 export function createServerSupabase() {
   if (!supabaseUrl || !serviceKey) {
-    throw new Error("Supabase environment variables are missing.");
+    throw new Error(
+      "Supabase environment variables are missing. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) in your deployment environment.",
+    );
   }
 
   return createClient(supabaseUrl, serviceKey, {

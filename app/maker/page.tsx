@@ -2,6 +2,8 @@ import ExamRowActions from "@/components/maker/exam-row-actions";
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 export default async function MakerPage() {
   const supabase = createServerSupabase();
   const { data } = await supabase

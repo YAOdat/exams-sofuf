@@ -1,5 +1,7 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 
+export const dynamic = "force-dynamic";
+
 const START_ERROR_MESSAGES: Record<string, string> = {
   "missing-fields": "Please fill in all fields before starting.",
   "invalid-passcode":
