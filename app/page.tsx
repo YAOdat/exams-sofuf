@@ -1,65 +1,146 @@
-import Image from "next/image";
+import { createServerSupabase } from "@/lib/supabase/server";
 
-export default function Home() {
+const START_ERROR_MESSAGES: Record<string, string> = {
+  "missing-fields": "Please fill in all fields before starting.",
+  "invalid-passcode":
+    "That passcode doesn’t match this exam. Check with your teacher and try again.",
+  "exam-unavailable":
+    "This exam isn’t available anymore. Ask your teacher, or refresh the page and pick an exam again.",
+  "grade-mismatch": "Your selected grade doesn’t match this exam. Pick the grade the exam was made for.",
+  "invalid-exam-id":
+    "The exam you chose is invalid. Refresh the page, select an exam again, then try.",
+  "exam-setup-error":
+    "The exam couldn’t load because something is missing or not allowed on the exam server (often the database script wasn’t applied, or roles can’t call the exam functions). Ask your teacher to verify the Supabase setup.",
+  "misconfigured-env":
+    "This site can’t talk to Supabase securely (wrong or missing keys). Tell your teacher the app keys need to match the Supabase project.",
+  "start-failed":
+    "We couldn’t start the exam due to an unexpected error. Double-check your passcode and try again. If it keeps happening, ask your teacher for help.",
+};
+
+const FIELD =
+  "rounded-md border border-slate-400 bg-white px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-400";
+
+type ExamOption = {
+  id: string;
+  title: string;
+  grade: string;
+};
+
+/** e.g. 9a / 10a → 9A / 10A */
+function displayGrade(code: string) {
+  return code.toUpperCase();
+}
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const params = await searchParams;
+  const rawCode = params.error?.trim().toLowerCase();
+  const errorCode =
+    rawCode && START_ERROR_MESSAGES[rawCode] ? rawCode : rawCode ? "start-failed" : undefined;
+  const errorMessage = errorCode ? START_ERROR_MESSAGES[errorCode] : null;
+
+  let exams: ExamOption[] = [];
+  let examListProblem: string | null = null;
+
+  try {
+    const supabase = createServerSupabase();
+    const { data, error } = await supabase
+      .from("exams")
+      .select("id,title,grade")
+      .eq("is_published", true)
+      .order("title", { ascending: true });
+
+    if (error) {
+      examListProblem = error.message || "Published exams couldn’t be loaded.";
+    } else {
+      exams = (data ?? []) as ExamOption[];
+    }
+  } catch (cause) {
+    examListProblem = cause instanceof Error ? cause.message : "Published exams couldn’t be loaded.";
+  }
+
+  const canStart = exams.length > 0 && !examListProblem;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="mx-auto min-h-screen w-full max-w-3xl px-4 py-10">
+      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h1 className="text-2xl font-bold text-slate-900">Sofuf Exams</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Choose your exam, enter your name and grade, then use the passcode from your teacher.
+        </p>
+
+        {examListProblem && (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <span className="font-medium">Exam list unavailable: </span>
+            {examListProblem}
+          </div>
+        )}
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
           >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            {errorMessage}
+          </div>
+        )}
+
+        <form method="post" action="/exam/start" className="mt-6 grid gap-3 rounded-lg bg-slate-50 p-4">
+          <input
+            name="fullname"
+            required
+            className={`${FIELD} placeholder:text-slate-500`}
+            placeholder="Full name"
+          />
+          <select name="grade" required className={FIELD}>
+            <option value="9a">Grade 9A</option>
+            <option value="10a">Grade 10A</option>
+          </select>
+
+          <div>
+            <label htmlFor="examId" className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-700">
+              Exam
+            </label>
+            <select id="examId" name="examId" required className={`${FIELD} w-full`} disabled={!canStart}>
+              {!canStart ? (
+                <option value="">No exams available yet</option>
+              ) : (
+                <>
+                  <option value="">Select an exam…</option>
+                  {exams.map((exam) => (
+                    <option key={exam.id} value={exam.id}>
+                      {exam.title} (Grade {displayGrade(exam.grade)})
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+          </div>
+
+          <input
+            name="passcode"
+            required
+            type="password"
+            className={`${FIELD} placeholder:text-slate-500`}
+            placeholder="Exam passcode"
+            disabled={!canStart}
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className="rounded-md bg-indigo-600 px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={!canStart}
+          >
+            Start Exam
+          </button>
+        </form>
+      </div>
+    </main>
   );
 }
